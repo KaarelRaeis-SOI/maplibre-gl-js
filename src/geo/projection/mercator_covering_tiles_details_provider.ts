@@ -33,9 +33,7 @@ export class MercatorCoveringTilesDetailsProvider implements CoveringTilesDetail
      * Returns the AABB of the specified tile.
      * @param tileID - Tile x, y and z for zoom.
      */
-    getTileBoundingVolume(tileID: {x: number; y: number; z: number}, wrap: number, elevation: number, options: CoveringTilesOptionsInternal): Aabb {
-        let minElevation = Math.min(0, elevation);
-        let maxElevation = Math.max(0, elevation);
+    getTileBoundingVolume(tileID: {x: number; y: number; z: number}, wrap: number, minElevation: number, maxElevation: number, options: CoveringTilesOptionsInternal): Aabb {
         if (options?.terrain) {
             const overscaledTileID = new OverscaledTileID(tileID.z, wrap, tileID.z, tileID.x, tileID.y);
             const minMax = options.terrain.getMinMaxElevation(overscaledTileID);

@@ -33,10 +33,11 @@ export interface CoveringTilesDetailsProvider {
      * Returns the bounding volume of the specified tile.
      * @param tileID - Tile x, y and z for zoom.
      * @param wrap - wrap number of the tile.
-     * @param elevation - camera center point elevation.
+     * @param minElevation - bottom of the volume, in meters, where the tile's own elevations are unknown.
+     * @param maxElevation - top of the volume, in meters, where the tile's own elevations are unknown.
      * @param options - CoveringTilesOptions.
      */
-    getTileBoundingVolume: (tileID: {x: number; y: number; z: number}, wrap: number, elevation: number, options: CoveringTilesOptionsInternal) => IBoundingVolume;
+    getTileBoundingVolume: (tileID: {x: number; y: number; z: number}, wrap: number, minElevation: number, maxElevation: number, options: CoveringTilesOptionsInternal) => IBoundingVolume;
 
     /**
      * Whether to allow variable zoom, which is used at high pitch angle to avoid loading an excessive amount of tiles.

@@ -879,7 +879,22 @@ describe('coveringTiles', () => {
                 new OverscaledTileID(11, 0, 11, 1023, 1023)
             ]);
         });
-    
+
+        test('keeps tiles below sea level in view of a pitched camera close to the ground', () => {
+            const terrainWithoutDem = {getMinMaxElevation: () => ({minElevation: null, maxElevation: null})};
+            const context = createCameraContext();
+            let view = createCameraViewState({maxZoom: 22, maxPitch: 85});
+            view = resize(view, context, 512, 512);
+            view = setCenter(view, context, new LngLat(-125, 45));
+            view = setElevation(view, context, -3600);
+            view = setZoom(view, context, 19);
+            view = setPitch(view, 60);
+
+            const tiles = coveringTiles(projectCamera(view, context), context.worldCoordinateHelper, {tileSize: 512, terrain: terrainWithoutDem as any});
+
+            expect(tiles).not.toEqual([]);
+        });
+
     });
 
     describe('planar CRS (identity projection)', () => {

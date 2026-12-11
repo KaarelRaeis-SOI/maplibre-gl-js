@@ -106,18 +106,16 @@ export class GlobeCoveringTilesDetailsProvider implements CoveringTilesDetailsPr
         return false;
     }
 
-    getTileBoundingVolume(tileID: { x: number; y: number; z: number }, wrap: number, elevation: number, options: CoveringTilesOptionsInternal): ConvexVolume {
-        return this._boundingVolumeCache.getTileBoundingVolume(tileID, wrap, elevation, options);
+    getTileBoundingVolume(tileID: { x: number; y: number; z: number }, wrap: number, minElevation: number, maxElevation: number, options: CoveringTilesOptionsInternal): ConvexVolume {
+        return this._boundingVolumeCache.getTileBoundingVolume(tileID, wrap, minElevation, maxElevation, options);
     }
 
     /**
-     * Computes the bounding volume of a tile for culling. The volume reaches up to `elevation`,
+     * Computes the bounding volume of a tile for culling. The volume reaches up to `maxElevation`,
      * which carries the content elevation allowance (e.g. elevated symbols); terrain elevations
      * widen the volume but never shrink that allowance.
      */
-    private _computeTileBoundingVolume(tileID: {x: number; y: number; z: number}, wrap: number, elevation: number, options: CoveringTilesOptionsInternal): ConvexVolume {
-        let minElevation = Math.min(0, elevation);
-        let maxElevation = Math.max(0, elevation);
+    private _computeTileBoundingVolume(tileID: {x: number; y: number; z: number}, wrap: number, minElevation: number, maxElevation: number, options: CoveringTilesOptionsInternal): ConvexVolume {
         if (options?.terrain) {
             const overscaledTileID = new OverscaledTileID(tileID.z, wrap, tileID.z, tileID.x, tileID.y);
             const minMax = options.terrain.getMinMaxElevation(overscaledTileID);

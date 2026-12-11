@@ -27,7 +27,7 @@ describe('bounding volume creation', () => {
             x: 0,
             y: 0,
             z: 0,
-        }, null, null, null);
+        }, null, null, null, null);
         expect(convex).toEqual(ConvexVolume.fromAabb(
             [-1, -1, -1],
             [1, 1, 1],
@@ -40,7 +40,7 @@ describe('bounding volume creation', () => {
             x: 0,
             y: 0,
             z: 1,
-        }, null, null, null);
+        }, null, null, null, null);
         expect(convex).toEqual(ConvexVolume.fromAabb(
             [-1, 0, -1],
             [0, 1, 1],
@@ -53,7 +53,7 @@ describe('bounding volume creation', () => {
             x: 1,
             y: 0,
             z: 1,
-        }, null, null, null);
+        }, null, null, null, null);
         expect(convex).toEqual(ConvexVolume.fromAabb(
             [0, 0, -1],
             [1, 1, 1],
@@ -66,7 +66,7 @@ describe('bounding volume creation', () => {
             x: 1,
             y: 1,
             z: 5,
-        }, null, null, null);
+        }, null, null, null, null);
         const precision = 10;
         const expectedMin = [-0.04878262717137475, 0.9918417649235776, -0.1250257487589308];
         const expectedMax = [-0.020462724105427713, 0.9944839919477184, -0.09690430455523656];
@@ -126,7 +126,7 @@ describe('elevated content above terrain', () => {
         const detailsProvider = new GlobeCoveringTilesDetailsProvider();
         const terrain = {getMinMaxElevation: () => ({minElevation: 0, maxElevation: 100})};
         const contentElevation = 500000;
-        const volume = detailsProvider.getTileBoundingVolume({x: 8, y: 5, z: 4}, 0, contentElevation, {tileSize: 512, terrain} as any);
+        const volume = detailsProvider.getTileBoundingVolume({x: 8, y: 5, z: 4}, 0, 0, contentElevation, {tileSize: 512, terrain} as any);
         const shellRadius = 1 + contentElevation / earthRadius;
         const reach = Math.max(...volume.points.map((p) => Math.hypot(p[0], p[1], p[2])));
         expect(reach).toBeGreaterThanOrEqual(shellRadius * 0.999);
@@ -196,10 +196,10 @@ test('computes the bounding volume of a tile again once the terrain under it cha
     const options = {tileSize: 512, terrain} as any;
     const tile = {x: 8, y: 5, z: 4};
 
-    const beforeDem = detailsProvider.getTileBoundingVolume(tile, 0, 0, options);
+    const beforeDem = detailsProvider.getTileBoundingVolume(tile, 0, 0, 0, options);
     dem.minElevation = 0;
     dem.maxElevation = 4000;
-    const afterDem = detailsProvider.getTileBoundingVolume(tile, 0, 0, options);
+    const afterDem = detailsProvider.getTileBoundingVolume(tile, 0, 0, 0, options);
 
     expect(afterDem).not.toBe(beforeDem);
     expect(farthestPoint(afterDem)).toBeGreaterThan(farthestPoint(beforeDem));

@@ -199,19 +199,23 @@ const ASSUMED_MAX_FEATURE_HEIGHT_METERS = 500;
 const TILE_CULLING_HORIZON_ONSET_DEGREES = 15;
 
 /**
- * Returns the elevation to use when computing tile bounding volumes for culling:
- * `camera.elevation`, growing by up to the greater of
+ * Returns the elevation range to assume, when culling, for a tile whose own elevations are unknown:
+ * from sea level to `camera.elevation`, with `camera.elevation` raised by up to the greater of
  * `ASSUMED_MAX_FEATURE_HEIGHT_METERS` and `maxContentElevation` (when provided)
  * as the frustum's bottom edge approaches the horizon, where a ground-level
  * bounding box would cull tiles whose extruded features are still visible.
+ * The allowance only raises the top: below sea level, raising the bottom would lift the box off the ground it stands for.
  */
-function getElevationForTileCulling(projectedCamera: ProjectedCamera, maxContentElevation?: number): number {
+function getElevationRangeForTileCulling(projectedCamera: ProjectedCamera, maxContentElevation?: number): {minElevation: number; maxElevation: number} {
     const bottomEdgeDegreesAboveHorizontal = maxMercatorHorizonAngle - projectedCamera.pitch - projectedCamera.fov / 2;
     const proximityToHorizon = clamp(
         (TILE_CULLING_HORIZON_ONSET_DEGREES - bottomEdgeDegreesAboveHorizontal) / TILE_CULLING_HORIZON_ONSET_DEGREES,
         0, 1);
     const maxFeatureHeight = Math.max(ASSUMED_MAX_FEATURE_HEIGHT_METERS, maxContentElevation ?? 0);
-    return projectedCamera.elevation + proximityToHorizon * maxFeatureHeight;
+    return {
+        minElevation: Math.min(0, projectedCamera.elevation),
+        maxElevation: Math.max(0, projectedCamera.elevation + proximityToHorizon * maxFeatureHeight),
+    };
 }
 
 /**
@@ -291,7 +295,7 @@ export function coveringTiles(projectedCamera: ProjectedCamera, worldCoordinateH
     const center = detailsProvider.getCenter(projectedCamera);
     const cameraCoord = cameraMercatorCoordinate(projectedCamera, worldCoordinateHelper, center);
     const centerCoord = worldCoordinateHelper.worldFromLngLat(center.lng, center.lat, projectedCamera.elevation);
-    const elevationForTileCulling = getElevationForTileCulling(projectedCamera, options.maxContentElevation);
+    const {minElevation, maxElevation} = getElevationRangeForTileCulling(projectedCamera, options.maxContentElevation);
     const allowVariableZoom = detailsProvider.allowVariableZoom(projectedCamera, options);
     
     const desiredZ = coveringZoomLevel(projectedCamera, options);
@@ -336,7 +340,7 @@ export function coveringTiles(projectedCamera: ProjectedCamera, worldCoordinateH
         const y = it.y;
         let fullyVisible = it.fullyVisible;
         const tileID = {x, y, z: it.zoom};
-        const boundingVolume = detailsProvider.getTileBoundingVolume(tileID, it.wrap, elevationForTileCulling, options);
+        const boundingVolume = detailsProvider.getTileBoundingVolume(tileID, it.wrap, minElevation, maxElevation, options);
 
         // Visibility of a tile is not required if any of its ancestor is fully visible
         if (!fullyVisible) {

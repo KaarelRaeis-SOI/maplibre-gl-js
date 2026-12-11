@@ -17,8 +17,8 @@ test('returns the volume it computed for a tile while it holds it', () => {
     const factory = createFactory();
     const cache = new BoundingVolumeCache(factory);
 
-    const first = cache.getTileBoundingVolume(tile(0), 0, 0, null);
-    const second = cache.getTileBoundingVolume(tile(0), 0, 0, null);
+    const first = cache.getTileBoundingVolume(tile(0), 0, 0, 0, null);
+    const second = cache.getTileBoundingVolume(tile(0), 0, 0, 0, null);
 
     expect(second).toBe(first);
     expect(factory).toHaveBeenCalledTimes(1);
@@ -27,15 +27,15 @@ test('returns the volume it computed for a tile while it holds it', () => {
 test('drops the volume used longest ago once it holds more than its capacity', () => {
     const factory = createFactory();
     const cache = new BoundingVolumeCache(factory, 2);
-    const first = cache.getTileBoundingVolume(tile(0), 0, 0, null);
-    cache.getTileBoundingVolume(tile(1), 0, 0, null);
-    cache.getTileBoundingVolume(tile(0), 0, 0, null);
+    const first = cache.getTileBoundingVolume(tile(0), 0, 0, 0, null);
+    cache.getTileBoundingVolume(tile(1), 0, 0, 0, null);
+    cache.getTileBoundingVolume(tile(0), 0, 0, 0, null);
 
-    cache.getTileBoundingVolume(tile(2), 0, 0, null);
+    cache.getTileBoundingVolume(tile(2), 0, 0, 0, null);
 
-    expect(cache.getTileBoundingVolume(tile(0), 0, 0, null)).toBe(first);
+    expect(cache.getTileBoundingVolume(tile(0), 0, 0, 0, null)).toBe(first);
     expect(factory).toHaveBeenCalledTimes(3);
-    cache.getTileBoundingVolume(tile(1), 0, 0, null);
+    cache.getTileBoundingVolume(tile(1), 0, 0, 0, null);
     expect(factory).toHaveBeenCalledTimes(4);
 });
 
@@ -44,10 +44,10 @@ test('computes the volume again when the terrain under the tile changes', () => 
     const cache = new BoundingVolumeCache(factory);
     const dem: {minElevation?: number; maxElevation?: number} = {};
     const options = {tileSize: 512, terrain: {getMinMaxElevation: () => ({...dem})}} as unknown as CoveringTilesOptionsInternal;
-    const beforeDem = cache.getTileBoundingVolume(tile(0), 0, 0, options);
+    const beforeDem = cache.getTileBoundingVolume(tile(0), 0, 0, 0, options);
 
     dem.minElevation = 0;
     dem.maxElevation = 4000;
 
-    expect(cache.getTileBoundingVolume(tile(0), 0, 0, options)).not.toBe(beforeDem);
+    expect(cache.getTileBoundingVolume(tile(0), 0, 0, 0, options)).not.toBe(beforeDem);
 });
