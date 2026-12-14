@@ -139,7 +139,7 @@ export function getHeldCenterElevationLift(hold: HeldCenterElevation, projectedC
     if (getCameraMath(projectedCamera).getClippingPlane(projectedCamera)) return 0;
     const terrainAboveMaxZoomForCenter = hold.keepsTerrainBelowMaxZoomForCenter ? getTerrainHeightAboveMaxZoomForCenter(projectedCamera, worldCoordinateHelper, terrain) : undefined;
     const heightForMaxZoom = terrainAboveMaxZoomForCenter ?? -Infinity;
-    const heightForCamera = hold.holder === 'gesture' ? getTerrainHeightAboveCamera(projectedCamera, worldCoordinateHelper, terrain) : -Infinity;
+    const heightForCamera = hold.holder === 'gesture' ? getTerrainHeightAboveCamera(projectedCamera, worldCoordinateHelper, terrain, true) : -Infinity;
     return Math.max(0, heightForCamera, heightForMaxZoom);
 }
 
@@ -184,15 +184,18 @@ function isTerrainBelowMaxZoomForCenter(projectedCamera: ProjectedCamera, worldC
  * clipping plane, in meters, whichever is more; zero or less while all are clear. Where the plane is checked, the
  * terrain under the camera counts only where its DEM data has loaded: elsewhere the terrain gives 0 for want of data,
  * not because it is at sea level, and over terrain below sea level that 0 would put the camera underground. On a globe
- * that 0 is the only floor. The renderer drops whatever is nearer
- * than that plane, so terrain reaching above it would show as a hole into the ground. The points are a 3 by 3 grid
+ * that 0 is the only floor. The renderer drops whatever is nearer than that plane, so terrain reaching above it
+ * would show as a hole into the ground. The points are a 3 by 3 grid
  * weighted bilinearly over the plane's four corners, the frustum's first four points in order around the plane. The
  * plane is checked on mercator only, where the frustum is in mercator coordinates.
  * @param projectedCamera - the camera that is checked
  * @param worldCoordinateHelper - the camera's lng/lat to world coordinate mapping
  * @param terrain - the terrain the camera is drawn over
+ * @param includeTilesAwaitingDem - whether a drawn tile whose DEM data has not loaded counts, at the 0 it is drawn
+ * flat at: true for a gesture's lift, which is lowered again if the DEM data lands while the gesture holds it, false
+ * for a change of pitch and zoom, which stays
  */
-function getTerrainHeightAboveCamera(projectedCamera: ProjectedCamera, worldCoordinateHelper: WorldCoordinateHelper, terrain: Terrain): number {
+function getTerrainHeightAboveCamera(projectedCamera: ProjectedCamera, worldCoordinateHelper: WorldCoordinateHelper, terrain: Terrain, includeTilesAwaitingDem: boolean): number {
     const cameraMath = getCameraMath(projectedCamera);
     const cameraLngLat = cameraMath.getCameraLngLat(projectedCamera, worldCoordinateHelper);
     const cameraAltitude = cameraMath.getCameraAltitude(projectedCamera);
@@ -212,7 +215,7 @@ function getTerrainHeightAboveCamera(projectedCamera: ProjectedCamera, worldCoor
             const y = w0 * p0[1] + w1 * p1[1] + w2 * p2[1] + w3 * p3[1];
             const altitude = w0 * p0[2] + w1 * p1[2] + w2 * p2[2] + w3 * p3[2];
             const sample = sampleAt(index, terrain.exaggeration, x, y, worldCoordinateHelper.wraps);
-            if (sample.covered) {
+            if (includeTilesAwaitingDem ? sample.covered : sample.demLoaded) {
                 height = Math.max(height, sample.elevation - altitude);
             }
         }
@@ -253,7 +256,7 @@ export function raiseCameraByPitchAndZoom(view: CameraViewState, context: Camera
 
 /** How far the terrain, or without terrain sea level, reaches above the camera. */
 function getHeightAboveCamera(projectedCamera: ProjectedCamera, worldCoordinateHelper: WorldCoordinateHelper, terrain: Terrain): number {
-    return terrain ? getTerrainHeightAboveCamera(projectedCamera, worldCoordinateHelper, terrain) : -getCameraMath(projectedCamera).getCameraAltitude(projectedCamera);
+    return terrain ? getTerrainHeightAboveCamera(projectedCamera, worldCoordinateHelper, terrain, false) : -getCameraMath(projectedCamera).getCameraAltitude(projectedCamera);
 }
 
 /**
