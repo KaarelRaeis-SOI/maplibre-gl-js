@@ -1486,6 +1486,10 @@ describe('Terrain changing under and around a gesture', () => {
         return Math.min(...getCameraMath(map._camera.projectedCamera).getCameraFrustum(map._camera.projectedCamera).points.slice(0, 4).map(corner => corner[2]));
     }
 
+    function isEastOfPrimeMeridian(lngLat: LngLat): boolean {
+        return lngLat.lng >= 0;
+    }
+
     function setTerrainHeight(map: Map, height: TerrainHeight, min: number, max: number): void {
         vi.spyOn(map.terrain, 'getElevationForLngLat').mockImplementation(lngLat => height(lngLat.lng, lngLat.lat));
         vi.spyOn(map.terrain, 'getElevationForLngLatZoom').mockImplementation(lngLat => height(lngLat.lng, lngLat.lat));
@@ -1638,6 +1642,20 @@ describe('Terrain changing under and around a gesture', () => {
         expect(getCameraMath(map._camera.projectedCamera).getCameraLngLat(map._camera.projectedCamera, context.worldCoordinateHelper).lat).toBeCloseTo(getCameraMath(asked).getCameraLngLat(asked, context.worldCoordinateHelper).lat, 9);
     });
 
+    test('a rotation that takes the camera off the DEM, over terrain below sea level, keeps its pitch and zoom', async () => {
+        const {map, frame} = await createMapOverFlatTerrain({zoom: 17, pitch: 60, center: [0.0002, 0.01]}, -1800);
+        vi.spyOn(map.terrain, 'getElevationForLngLat').mockImplementation(lngLat => isEastOfPrimeMeridian(lngLat) ? -1800 : 0);
+        vi.spyOn(map.terrain, 'getElevationAndDEMStateForLngLat').mockImplementation(lngLat => isEastOfPrimeMeridian(lngLat) ? {elevation: -1800, demState: 'loaded'} : {elevation: 0, demState: 'none'});
+        vi.spyOn(map.terrain, 'getCoverageIndex').mockReturnValue({zooms: [14], samplerPerTile: new globalThis.Map([['0/14/8192/8191', () => -1800]]), minElevation: -1810, maxElevation: -1790});
+
+        map.easeTo({bearing: 90, duration: 500});
+        renderFrames(frame, 45);
+
+        expect(map.getBearing()).toBeCloseTo(90, 6);
+        expect(map.getZoom()).toBeCloseTo(17, 6);
+        expect(map.getPitch()).toBeCloseTo(60, 6);
+    });
+
     test('a pitch drag past 90 degrees over terrain that rests before its release leaves the camera where it rested', async () => {
         const {map, frame} = await createMapOverFlatTerrain({zoom: 14, pitch: 60, maxPitch: 110}, 500);
         simulate.dragInMoves(map.getCanvas(), [100, 190], [100, 0], movesPerDrag, frame, 2);
@@ -1648,6 +1666,21 @@ describe('Terrain changing under and around a gesture', () => {
         renderFrames(frame, 30);
 
         expect(cameraMove(camera, cameraPosition(map))).toBeLessThan(0.01);
+    });
+
+    test('a jumpTo on a globe that would put the camera below sea level where there is no DEM keeps it at sea level', async () => {
+        const map = createMap({zoom: 11, pitch: 45, maxPitch: 110, center: [10, 45]});
+        await map.once('load');
+        map.setProjection({type: 'globe'});
+        map.addSource('dem', {type: 'raster-dem', tiles: ['http://example.com/{z}/{x}/{y}.png']});
+        map.setTerrain({source: 'dem'});
+        vi.spyOn(map.terrain, 'getElevationForLngLat').mockReturnValue(0);
+        vi.spyOn(map.terrain, 'getElevationAndDEMStateForLngLat').mockReturnValue({elevation: 0, demState: 'none'});
+        map.redraw();
+
+        map.jumpTo({pitch: 95});
+
+        expect(getCameraMath(map._camera.projectedCamera).getCameraAltitude(map._camera.projectedCamera)).toBeGreaterThan(-0.01);
     });
 
     test('a pitch drag into terrain on a globe raises the camera onto the terrain and no higher', async () => {
