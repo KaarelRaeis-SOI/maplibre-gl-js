@@ -106,8 +106,8 @@ export class GlobeCoveringTilesDetailsProvider implements CoveringTilesDetailsPr
         return false;
     }
 
-    getTileBoundingVolume(tileID: { x: number; y: number; z: number }, wrap: number, minElevation: number, maxElevation: number, options: CoveringTilesOptionsInternal): ConvexVolume {
-        return this._boundingVolumeCache.getTileBoundingVolume(tileID, wrap, minElevation, maxElevation, options);
+    getTileBoundingVolume(tileID: { x: number; y: number; z: number }, wrap: number, groundElevation: number, maxElevation: number, options: CoveringTilesOptionsInternal): ConvexVolume {
+        return this._boundingVolumeCache.getTileBoundingVolume(tileID, wrap, groundElevation, maxElevation, options);
     }
 
     /**
@@ -115,11 +115,12 @@ export class GlobeCoveringTilesDetailsProvider implements CoveringTilesDetailsPr
      * which carries the content elevation allowance (e.g. elevated symbols); terrain elevations
      * widen the volume but never shrink that allowance.
      */
-    private _computeTileBoundingVolume(tileID: {x: number; y: number; z: number}, wrap: number, minElevation: number, maxElevation: number, options: CoveringTilesOptionsInternal): ConvexVolume {
+    private _computeTileBoundingVolume(tileID: {x: number; y: number; z: number}, wrap: number, groundElevation: number, maxElevation: number, options: CoveringTilesOptionsInternal): ConvexVolume {
+        let minElevation = Math.min(0, groundElevation);
         if (options?.terrain) {
             const overscaledTileID = new OverscaledTileID(tileID.z, wrap, tileID.z, tileID.x, tileID.y);
             const minMax = options.terrain.getMinMaxElevation(overscaledTileID);
-            minElevation = minMax.minElevation ?? minElevation;
+            minElevation = Math.min(minMax.minElevation ?? minElevation, groundElevation);
             maxElevation = Math.max(minMax.maxElevation ?? maxElevation, maxElevation);
         }
         // Convert elevation to distances from center of a unit sphere planet (so that 1 is surface)

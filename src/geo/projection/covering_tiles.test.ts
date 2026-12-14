@@ -1,5 +1,6 @@
 import {beforeEach, describe, expect, test} from 'vitest';
 import {LngLat} from '../lng_lat.ts';
+import {MercatorCoordinate} from '../mercator_coordinate.ts';
 import {coveringTiles, coveringZoomLevel, createCalculateTileZoomFunction, type CoveringTilesOptions} from './covering_tiles.ts';
 import {OverscaledTileID} from '../../tile/tile_id.ts';
 import {CRSWorldCoordinateHelper, identityCrs} from './crs.ts';
@@ -8,6 +9,13 @@ import {createCameraContext} from '../../camera/camera_context.ts';
 import {createCameraViewState, type CameraViewState} from '../../store/camera_view_state.ts';
 import {projectCamera} from '../../camera/project_camera.ts';
 import {resize, setBearing, setCenter, setElevation, setFov, setMaxPitch, setPadding, setPitch, setRenderWorldCopies, setZoom} from '../../camera/camera_updates.ts';
+
+/** Whether `tileID` covers `lngLat`. */
+function tileCovers(tileID: OverscaledTileID, lngLat: LngLat): boolean {
+    const {x, y} = MercatorCoordinate.fromLngLat(lngLat);
+    const tiles = 2 ** tileID.canonical.z;
+    return Math.floor(x * tiles) === tileID.canonical.x && Math.floor(y * tiles) === tileID.canonical.y;
+}
 
 describe('coveringTiles', () => {
     describe('globe', () => {
@@ -878,6 +886,21 @@ describe('coveringTiles', () => {
                 new OverscaledTileID(11, 0, 11, 1024, 1023),
                 new OverscaledTileID(11, 0, 11, 1023, 1023)
             ]);
+        });
+
+        test('keeps tiles in view of a camera closer to the ground than a coarser parent DEM reaches down', () => {
+            const coarserAboveZ14 = {getMinMaxElevation: (tileID: OverscaledTileID) => tileID.canonical.z < 14 ? {minElevation: 1850, maxElevation: 1850} : {minElevation: 1800, maxElevation: 1800}};
+            const context = createCameraContext();
+            let view = createCameraViewState({maxZoom: 22, maxPitch: 85});
+            view = resize(view, context, 512, 512);
+            view = setZoom(view, context, 20);
+            view = setCenter(view, context, new LngLat(-125, 45));
+            view = setElevation(view, context, 1800);
+            view = setPitch(view, 60);
+
+            const tiles = coveringTiles(projectCamera(view, context), context.worldCoordinateHelper, {tileSize: 512, terrain: coarserAboveZ14 as any});
+
+            expect(tiles.some(tile => tileCovers(tile, new LngLat(-125, 45)))).toBe(true);
         });
 
         test('keeps tiles below sea level in view of a pitched camera close to the ground', () => {
