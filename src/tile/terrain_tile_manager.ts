@@ -228,14 +228,14 @@ export class TerrainTileManager extends Evented {
                 const dz = terrainTileID.canonical.z - tileID.canonical.z;
                 const dx = terrainTileID.canonical.x - (terrainTileID.canonical.x >> dz << dz);
                 const dy = terrainTileID.canonical.y - (terrainTileID.canonical.y >> dz << dz);
-                const size = EXTENT >> dz;
+                const size = EXTENT / 2 ** dz;
                 mat4.ortho(mat, 0, size, size, 0, 0, 1); // Note: we are using `size` instead of `EXTENT` here
                 mat4.translate(mat, mat, [-dx * size, -dy * size, 0]);
             } else {
                 const dz = tileID.canonical.z - terrainTileID.canonical.z;
                 const dx = tileID.canonical.x - (tileID.canonical.x >> dz << dz);
                 const dy = tileID.canonical.y - (tileID.canonical.y >> dz << dz);
-                const size = EXTENT >> dz;
+                const size = EXTENT / 2 ** dz;
                 mat4.ortho(mat, 0, EXTENT, EXTENT, 0, 0, 1);
                 mat4.translate(mat, mat, [dx * size, dy * size, 0]);
                 mat4.scale(mat, mat, [1 / (2 ** dz), 1 / (2 ** dz), 0]);
@@ -281,7 +281,7 @@ export class TerrainTileManager extends Evented {
                 const dx2 = tileID.canonical.x - (terrainTileID.canonical.x >> dz);
                 const dy2 = tileID.canonical.y - (terrainTileID.canonical.y >> dz);
 
-                const size = EXTENT >> dz;
+                const size = EXTENT / 2 ** dz;
                 mat4.ortho(mat, 0, size, size, 0, 0, 1);
                 mat4.translate(mat, mat, [-dx * size + dx2 * EXTENT, -dy * size + dy2 * EXTENT, 0]);
             } else { // terrainTileID.canonical.z < tileID.canonical.z

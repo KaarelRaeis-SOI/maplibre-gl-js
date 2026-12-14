@@ -1,4 +1,5 @@
 import {describe, beforeAll, afterAll, test, expect, vi} from 'vitest';
+import {vec4} from 'gl-matrix';
 import {TerrainTileManager} from './terrain_tile_manager.ts';
 import {Style} from '../style/style.ts';
 import {RequestManager} from '../util/request_manager.ts';
@@ -20,6 +21,11 @@ import type {DEMData} from '../data/dem_data.ts';
 import type {Dispatcher} from '../util/dispatcher.ts';
 import type {Painter, RTTObject} from '../render/painter.ts';
 import type {Map} from '../ui/map.ts';
+
+/** Where a point of a drape tile, in its tile coordinates, lands in a terrain tile's render-to-texture clip space. */
+function rttClipPosition(coord: OverscaledTileID, x: number, y: number): number[] {
+    return Array.from(vec4.transformMat4([] as any, [x, y, 0, 1], coord.terrainRttPosMatrix32f as any));
+}
 
 function createSource(options, transformCallback?) {
     const source = new RasterDEMTileSource('id', options, {send() {}} as any as Dispatcher, null);
@@ -217,6 +223,19 @@ describe('TerrainTileManager', () => {
                 expect(result[terrainRenderableTile.key]).toBeTruthy();
                 expect(result[terrainNonRenderableTile.key]).toBeFalsy();
             });
+
+            test('maps a drape tile 14 zoom levels above the terrain tile onto that terrain tile', () => {
+                const drapeTile = new OverscaledTileID(8, 0, 8, 40, 90);
+                const terrainTile = new OverscaledTileID(22, 0, 22, 40 * 2 ** 14 + 5, 90 * 2 ** 14 + 7);
+                tsc._tiles = {[terrainTile.key]: new Tile(terrainTile, 256)};
+                tsc._renderableTilesKeys = [terrainTile.key];
+
+                const coord = tsc.getTerrainCoords(drapeTile)[terrainTile.key];
+
+                const terrainTileSize = 8192 / 2 ** 14;
+                expect(rttClipPosition(coord, 5 * terrainTileSize, 7 * terrainTileSize)).toEqual([-1, 1, -1, 1]);
+                expect(rttClipPosition(coord, 6 * terrainTileSize, 8 * terrainTileSize)).toEqual([1, -1, -1, 1]);
+            });
         });
 
         describe('tile with custom range', () => {
@@ -294,6 +313,31 @@ describe('TerrainTileManager', () => {
                 const result = tsc.getTerrainCoords(testTile, terrainTileRanges);
                 expect(result[terrainRenderableTile.key]).toBeTruthy();
                 expect(result[terrainNonRenderableTile.key]).toBeFalsy();
+            });
+
+            test('maps a drape tile 14 zoom levels above the terrain tile onto that terrain tile', () => {
+                const drapeTile = new OverscaledTileID(8, 0, 8, 40, 90);
+                const terrainTile = new OverscaledTileID(22, 0, 22, 40 * 2 ** 14 + 5, 90 * 2 ** 14 + 7);
+                tsc._tiles = {[terrainTile.key]: new Tile(terrainTile, 256)};
+                tsc._renderableTilesKeys = [terrainTile.key];
+                const terrainTileRanges = {
+                    22: {
+                        minTileX: terrainTile.canonical.x,
+                        maxTileX: terrainTile.canonical.x,
+                        minTileY: terrainTile.canonical.y,
+                        maxTileY: terrainTile.canonical.y,
+                        minTileXWrapped: terrainTile.canonical.x,
+                        maxTileXWrapped: terrainTile.canonical.x,
+                        minWrap: 0,
+                        maxWrap: 0
+                    }
+                };
+
+                const coord = tsc.getTerrainCoords(drapeTile, terrainTileRanges)[terrainTile.key];
+
+                const terrainTileSize = 8192 / 2 ** 14;
+                expect(rttClipPosition(coord, 5 * terrainTileSize, 7 * terrainTileSize)).toEqual([-1, 1, -1, 1]);
+                expect(rttClipPosition(coord, 6 * terrainTileSize, 8 * terrainTileSize)).toEqual([1, -1, -1, 1]);
             });
         });
     });
