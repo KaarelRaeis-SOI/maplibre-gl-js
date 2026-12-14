@@ -181,7 +181,10 @@ function isTerrainBelowMaxZoomForCenter(projectedCamera: ProjectedCamera, worldC
 
 /**
  * How far the terrain reaches above the camera, or the drawn terrain above one of nine points spread over its near
- * clipping plane, in meters, whichever is more; zero or less while all are clear. The renderer drops whatever is nearer
+ * clipping plane, in meters, whichever is more; zero or less while all are clear. Where the plane is checked, the
+ * terrain under the camera counts only where its DEM data has loaded: elsewhere the terrain gives 0 for want of data,
+ * not because it is at sea level, and over terrain below sea level that 0 would put the camera underground. On a globe
+ * that 0 is the only floor. The renderer drops whatever is nearer
  * than that plane, so terrain reaching above it would show as a hole into the ground. The points are a 3 by 3 grid
  * weighted bilinearly over the plane's four corners, the frustum's first four points in order around the plane. The
  * plane is checked on mercator only, where the frustum is in mercator coordinates.
@@ -193,8 +196,9 @@ function getTerrainHeightAboveCamera(projectedCamera: ProjectedCamera, worldCoor
     const cameraMath = getCameraMath(projectedCamera);
     const cameraLngLat = cameraMath.getCameraLngLat(projectedCamera, worldCoordinateHelper);
     const cameraAltitude = cameraMath.getCameraAltitude(projectedCamera);
-    let height = terrain.getElevationForLngLat(cameraLngLat, projectedCamera.tileZoom) - cameraAltitude;
     const index = cameraMath.getClippingPlane(projectedCamera) ? null : terrain.getCoverageIndex();
+    const {elevation, demState} = terrain.getElevationAndDEMStateForLngLat(cameraLngLat, projectedCamera.tileZoom);
+    let height = demState === 'loaded' || !index ? elevation - cameraAltitude : -Infinity;
     if (!index) {
         return height;
     }
