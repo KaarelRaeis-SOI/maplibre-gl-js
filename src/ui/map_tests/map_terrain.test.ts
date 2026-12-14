@@ -1656,6 +1656,20 @@ describe('Terrain changing under and around a gesture', () => {
         expect(map.getPitch()).toBeCloseTo(60, 6);
     });
 
+    test('a rotation that takes the camera over a drawn tile still waiting for its DEM, over terrain below sea level, keeps its pitch and zoom', async () => {
+        const {map, frame} = await createMapOverFlatTerrain({zoom: 17, pitch: 60, center: [0.0002, 0.01]}, -1800);
+        vi.spyOn(map.terrain, 'getElevationForLngLat').mockImplementation(lngLat => isEastOfPrimeMeridian(lngLat) ? -1800 : 0);
+        vi.spyOn(map.terrain, 'getElevationAndDEMStateForLngLat').mockImplementation(lngLat => isEastOfPrimeMeridian(lngLat) ? {elevation: -1800, demState: 'loaded'} : {elevation: 0, demState: 'loading'});
+        vi.spyOn(map.terrain, 'getCoverageIndex').mockReturnValue({zooms: [14], samplerPerTile: new globalThis.Map([['0/14/8192/8191', () => -1800], ['0/14/8191/8191', null]]), minElevation: -1810, maxElevation: 10});
+
+        map.easeTo({bearing: 90, duration: 500});
+        renderFrames(frame, 45);
+
+        expect(map.getBearing()).toBeCloseTo(90, 6);
+        expect(map.getZoom()).toBeCloseTo(17, 6);
+        expect(map.getPitch()).toBeCloseTo(60, 6);
+    });
+
     test('a pitch drag past 90 degrees over terrain that rests before its release leaves the camera where it rested', async () => {
         const {map, frame} = await createMapOverFlatTerrain({zoom: 14, pitch: 60, maxPitch: 110}, 500);
         simulate.dragInMoves(map.getCanvas(), [100, 190], [100, 0], movesPerDrag, frame, 2);
